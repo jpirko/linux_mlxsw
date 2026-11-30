@@ -32,6 +32,7 @@ IPV4_TESTS="
 	ipv4_fdb_grp_fcnal
 	ipv4_fdb_port_fcnal
 	ipv4_mpath_select
+	ipv4_shared_nh
 	ipv4_torture
 	ipv4_res_torture
 "
@@ -47,6 +48,7 @@ IPV6_TESTS="
 	ipv6_fdb_grp_fcnal
 	ipv6_fdb_port_fcnal
 	ipv6_mpath_select
+	ipv6_shared_nh
 	ipv6_torture
 	ipv6_res_torture
 "
@@ -872,6 +874,122 @@ ipv6_mpath_select()
 	run_cmd "$IP route get 2001:db8:101::1"
 	# if we did not crash, success
 	log_test $rc 0 "Multipath selection with no valid neighbor"
+}
+
+ipv4_shared_nh()
+{
+	local pkts1 pkts2
+
+	echo
+	echo "IPv4 routes sharing a nexthop"
+	echo "-----------------------------"
+	if [ ! -x "$(command -v jq)" ]; then
+		echo "SKIP: Could not run test; need jq tool"
+		return "$ksft_skip"
+	fi
+
+	run_cmd "$IP address add 192.0.2.1/32 dev lo"
+	run_cmd "$IP address add 192.0.2.2/32 dev lo"
+	run_cmd "$IP nexthop add id 1 via 172.16.1.2 dev veth1"
+	run_cmd "$IP route add 198.51.100.0/25 nhid 1 src 192.0.2.1"
+	run_cmd "$IP route add 198.51.100.128/25 nhid 1 src 192.0.2.2"
+
+	# Populate the per-CPU output route cache with the first route.
+	run_cmd "taskset -c 0 $IP route get 198.51.100.1"
+
+	# Make sure that route get on the same CPU returns the second route.
+	run_cmd "taskset -c 0 $IP route get fibmatch 198.51.100.129 | grep -q '^198.51.100.128/25 '"
+	log_test $? 0 "fibmatch returns the matched route"
+
+	run_cmd "taskset -c 0 $IP route get 198.51.100.129 | grep -q 'src 192.0.2.2 '"
+	log_test $? 0 "Route get reports the source address of the matched route"
+
+	# Make sure that the correct preferred source address is used for each
+	# destination.
+	run_cmd "tc -n $me qdisc add dev veth1 clsact"
+	run_cmd "tc -n $me filter add dev veth1 egress proto ip pref 1 handle 101 flower src_ip 192.0.2.1 dst_ip 198.51.100.1 action pass"
+	run_cmd "tc -n $me filter add dev veth1 egress proto ip pref 1 handle 102 flower src_ip 192.0.2.2 dst_ip 198.51.100.129 action pass"
+	run_cmd "ip netns exec $me taskset -c 0 ping -c 1 -W 1 198.51.100.1"
+	run_cmd "ip netns exec $me taskset -c 0 ping -c 1 -W 1 198.51.100.129"
+	pkts1=$(tc_rule_handle_stats_get "dev veth1 egress" 101 ".packets" "-n $me")
+	pkts2=$(tc_rule_handle_stats_get "dev veth1 egress" 102 ".packets" "-n $me")
+	[ "$pkts1" = "1" ] && [ "$pkts2" = "1" ]
+	log_test $? 0 "Packets use the source address of the matched route"
+
+	# Repeat the fibmatch check with input route lookups.
+	run_cmd "taskset -c 0 $IP route get 198.51.100.1 from 172.16.1.2 iif veth1"
+	run_cmd "taskset -c 0 $IP route get fibmatch 198.51.100.129 from 172.16.1.2 iif veth1 | grep -q '^198.51.100.128/25 '"
+	log_test $? 0 "fibmatch returns the matched route with iif"
+
+	# Repeat the route get checks with custom FIB rules. Adding a rule
+	# invalidates the route cache, so populate it again with the first
+	# route.
+	run_cmd "$IP rule add pref 100 table main"
+	run_cmd "taskset -c 0 $IP route get 198.51.100.1"
+
+	run_cmd "taskset -c 0 $IP route get fibmatch 198.51.100.129 | grep -q '^198.51.100.128/25 '"
+	log_test $? 0 "fibmatch returns the matched route with FIB rules"
+
+	run_cmd "taskset -c 0 $IP route get 198.51.100.129 | grep -q 'src 192.0.2.2 '"
+	log_test $? 0 "Route get reports the matched route's source with FIB rules"
+}
+
+ipv6_shared_nh()
+{
+	local pkts1 pkts2
+
+	echo
+	echo "IPv6 routes sharing a nexthop"
+	echo "-----------------------------"
+	if [ ! -x "$(command -v jq)" ]; then
+		echo "SKIP: Could not run test; need jq tool"
+		return "$ksft_skip"
+	fi
+
+	run_cmd "$IP -6 address add 2001:db8:1::1/128 dev lo"
+	run_cmd "$IP -6 address add 2001:db8:2::1/128 dev lo"
+	run_cmd "$IP nexthop add id 1 via 2001:db8:91::2 dev veth1"
+	run_cmd "$IP -6 route add 2001:db8:10::/64 nhid 1 src 2001:db8:1::1"
+	run_cmd "$IP -6 route add 2001:db8:20::/64 nhid 1 src 2001:db8:2::1"
+
+	# Populate the per-CPU output route cache with the first route.
+	run_cmd "taskset -c 0 $IP -6 route get 2001:db8:10::1"
+
+	# Make sure that route get on the same CPU returns the second route.
+	run_cmd "taskset -c 0 $IP -6 route get fibmatch 2001:db8:20::1 | grep -q '^2001:db8:20::/64 '"
+	log_test $? 0 "fibmatch returns the matched route"
+
+	run_cmd "taskset -c 0 $IP -6 route get 2001:db8:20::1 | grep -q 'src 2001:db8:2::1 '"
+	log_test $? 0 "Route get reports the source address of the matched route"
+
+	# Make sure that the correct preferred source address is used for each
+	# destination.
+	run_cmd "tc -n $me qdisc add dev veth1 clsact"
+	run_cmd "tc -n $me filter add dev veth1 egress proto ipv6 pref 1 handle 101 flower src_ip 2001:db8:1::1 dst_ip 2001:db8:10::1 action pass"
+	run_cmd "tc -n $me filter add dev veth1 egress proto ipv6 pref 1 handle 102 flower src_ip 2001:db8:2::1 dst_ip 2001:db8:20::1 action pass"
+	run_cmd "ip netns exec $me taskset -c 0 ping -c 1 -W 1 2001:db8:10::1"
+	run_cmd "ip netns exec $me taskset -c 0 ping -c 1 -W 1 2001:db8:20::1"
+	pkts1=$(tc_rule_handle_stats_get "dev veth1 egress" 101 ".packets" "-n $me")
+	pkts2=$(tc_rule_handle_stats_get "dev veth1 egress" 102 ".packets" "-n $me")
+	[ "$pkts1" = "1" ] && [ "$pkts2" = "1" ]
+	log_test $? 0 "Packets use the source address of the matched route"
+
+	# Repeat the fibmatch check with input route lookups.
+	run_cmd "taskset -c 0 $IP -6 route get 2001:db8:10::1 from 2001:db8:91::2 iif veth1"
+	run_cmd "taskset -c 0 $IP -6 route get fibmatch 2001:db8:20::1 from 2001:db8:91::2 iif veth1 | grep -q '^2001:db8:20::/64 '"
+	log_test $? 0 "fibmatch returns the matched route with iif"
+
+	# Repeat the route get checks with custom FIB rules. Adding a rule
+	# invalidates the route cache, so populate it again with the first
+	# route.
+	run_cmd "$IP -6 rule add pref 100 table main"
+	run_cmd "taskset -c 0 $IP -6 route get 2001:db8:10::1"
+
+	run_cmd "taskset -c 0 $IP -6 route get fibmatch 2001:db8:20::1 | grep -q '^2001:db8:20::/64 '"
+	log_test $? 0 "fibmatch returns the matched route with FIB rules"
+
+	run_cmd "taskset -c 0 $IP -6 route get 2001:db8:20::1 | grep -q 'src 2001:db8:2::1 '"
+	log_test $? 0 "Route get reports the matched route's source with FIB rules"
 }
 
 ################################################################################
