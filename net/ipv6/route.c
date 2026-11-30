@@ -2361,17 +2361,25 @@ INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_input(struct net *net,
 			     flags);
 }
 
+static struct dst_entry *
+ip6_route_input_lookup_rcu(struct net *net, struct net_device *dev,
+			   struct flowi6 *fl6, struct fib6_result *res_out,
+			   const struct sk_buff *skb, int flags)
+{
+	if (rt6_need_strict(&fl6->daddr) && dev->type != ARPHRD_PIMREG)
+		flags |= RT6_LOOKUP_F_IFACE;
+
+	return fib6_rule_lookup(net, fl6, res_out, skb, flags,
+				ip6_pol_route_input);
+}
+
 struct dst_entry *ip6_route_input_lookup(struct net *net,
 					 struct net_device *dev,
 					 struct flowi6 *fl6,
 					 const struct sk_buff *skb,
 					 int flags)
 {
-	if (rt6_need_strict(&fl6->daddr) && dev->type != ARPHRD_PIMREG)
-		flags |= RT6_LOOKUP_F_IFACE;
-
-	return fib6_rule_lookup(net, fl6, NULL, skb, flags,
-				ip6_pol_route_input);
+	return ip6_route_input_lookup_rcu(net, dev, fl6, NULL, skb, flags);
 }
 EXPORT_SYMBOL_GPL(ip6_route_input_lookup);
 
