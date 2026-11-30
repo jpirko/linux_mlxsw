@@ -1166,14 +1166,12 @@ static int ip6_dst_lookup_tail(struct net *net, const struct sock *sk,
 	 * that's why we try it again later.
 	 */
 	if (ipv6_addr_any(&fl6->saddr)) {
+		struct fib6_result res = {};
 		struct fib6_info *from;
-		struct rt6_info *rt;
-
-		*dst = ip6_route_output(net, sk, fl6);
-		rt = (*dst)->error ? NULL : dst_rt6_info(*dst);
 
 		rcu_read_lock();
-		from = rt ? rcu_dereference(rt->from) : NULL;
+		*dst = ip6_route_output_rcu(net, sk, fl6, &res, 0);
+		from = (*dst)->error ? NULL : res.f6i;
 		err = ip6_route_get_saddr(net, from, &fl6->daddr,
 					  sk ? READ_ONCE(inet6_sk(sk)->srcprefs) : 0,
 					  fl6->flowi6_l3mdev,
