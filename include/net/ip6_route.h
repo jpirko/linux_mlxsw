@@ -90,6 +90,9 @@ struct dst_entry *ip6_route_input_lookup(struct net *net,
 					 struct flowi6 *fl6,
 					 const struct sk_buff *skb, int flags);
 
+struct dst_entry *ip6_route_output_rcu(struct net *net, const struct sock *sk,
+				       struct flowi6 *fl6,
+				       struct fib6_result *res_out, int flags);
 struct dst_entry *ip6_route_output_flags(struct net *net, const struct sock *sk,
 					 struct flowi6 *fl6, int flags);
 
