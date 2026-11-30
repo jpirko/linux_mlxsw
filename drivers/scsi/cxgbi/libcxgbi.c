@@ -703,8 +703,10 @@ err_out:
 #if IS_ENABLED(CONFIG_IPV6)
 static struct rt6_info *find_route_ipv6(const struct in6_addr *saddr,
 					const struct in6_addr *daddr,
-					int ifindex)
+					int ifindex, struct in6_addr *prefsrc)
 {
+	struct fib6_result res = {};
+	struct dst_entry *dst;
 	struct flowi6 fl;
 
 	memset(&fl, 0, sizeof(fl));
@@ -713,7 +715,16 @@ static struct rt6_info *find_route_ipv6(const struct in6_addr *saddr,
 		memcpy(&fl.saddr, saddr, sizeof(struct in6_addr));
 	if (daddr)
 		memcpy(&fl.daddr, daddr, sizeof(struct in6_addr));
-	return (struct rt6_info *)ip6_route_output(&init_net, NULL, &fl);
+
+	rcu_read_lock();
+	dst = ip6_route_output_rcu(&init_net, NULL, &fl, &res, 0);
+	if (!dst->error && res.f6i->fib6_prefsrc.plen)
+		*prefsrc = res.f6i->fib6_prefsrc.addr;
+	else
+		*prefsrc = in6addr_any;
+	rcu_read_unlock();
+
+	return (struct rt6_info *)dst;
 }
 
 static struct cxgbi_sock *
@@ -731,7 +742,7 @@ cxgbi_check_route6(struct sockaddr *dst_addr, int ifindex)
 	int port = 0xFFFF;
 	int err = 0;
 
-	rt = find_route_ipv6(NULL, &daddr6->sin6_addr, ifindex);
+	rt = find_route_ipv6(NULL, &daddr6->sin6_addr, ifindex, &pref_saddr);
 
 	if (!rt) {
 		pr_info("no route to ipv6 %pI6 port %u\n",
@@ -792,7 +803,6 @@ cxgbi_check_route6(struct sockaddr *dst_addr, int ifindex)
 	csk->mtu = mtu;
 	csk->dst = dst;
 
-	rt6_get_prefsrc(rt, &pref_saddr);
 	if (ipv6_addr_any(&pref_saddr)) {
 		struct inet6_dev *idev = ip6_dst_idev((struct dst_entry *)rt);
 
