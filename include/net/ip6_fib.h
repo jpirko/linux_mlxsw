@@ -473,22 +473,6 @@ int fib6_add(struct fib6_node *root, struct fib6_info *rt,
 int fib6_del(struct fib6_info *rt, struct nl_info *info,
 	     enum rt_del_reason del_reason);
 
-static inline
-void rt6_get_prefsrc(const struct rt6_info *rt, struct in6_addr *addr)
-{
-	const struct fib6_info *from;
-
-	rcu_read_lock();
-
-	from = rcu_dereference(rt->from);
-	if (from)
-		*addr = from->fib6_prefsrc.addr;
-	else
-		*addr = in6addr_any;
-
-	rcu_read_unlock();
-}
-
 #if IS_ENABLED(CONFIG_IPV6)
 int fib6_nh_init(struct net *net, struct fib6_nh *fib6_nh,
 		 struct fib6_config *cfg, gfp_t gfp_flags,
