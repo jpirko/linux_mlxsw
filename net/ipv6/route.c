@@ -6308,8 +6308,8 @@ static int inet6_rtm_getroute(struct sk_buff *in_skb, struct nlmsghdr *nlh,
 {
 	struct net *net = sock_net(in_skb->sk);
 	struct nlattr *tb[RTA_MAX+1];
+	struct fib6_result res = {};
 	int err, iif = 0, oif = 0;
-	struct fib6_info *from;
 	struct dst_entry *dst;
 	struct rt6_info *rt;
 	struct sk_buff *skb;
@@ -6372,17 +6372,22 @@ static int inet6_rtm_getroute(struct sk_buff *in_skb, struct nlmsghdr *nlh,
 	flowlabel = nla_get_be32_default(tb[RTA_FLOWLABEL], 0);
 	fl6.flowlabel = ip6_make_flowinfo(rtm->rtm_tos, flowlabel);
 
+	skb = alloc_skb(NLMSG_GOODSIZE, GFP_KERNEL);
+	if (!skb) {
+		err = -ENOBUFS;
+		goto errout;
+	}
+
+	rcu_read_lock();
+
 	if (iif) {
 		struct net_device *dev;
 		int flags = 0;
 
-		rcu_read_lock();
-
 		dev = dev_get_by_index_rcu(net, iif);
 		if (!dev) {
-			rcu_read_unlock();
 			err = -ENODEV;
-			goto errout;
+			goto errout_rcu;
 		}
 
 		fl6.flowi6_iif = iif;
@@ -6390,13 +6395,12 @@ static int inet6_rtm_getroute(struct sk_buff *in_skb, struct nlmsghdr *nlh,
 		if (!ipv6_addr_any(&fl6.saddr))
 			flags |= RT6_LOOKUP_F_HAS_SADDR;
 
-		dst = ip6_route_input_lookup(net, dev, &fl6, NULL, flags);
-
-		rcu_read_unlock();
+		dst = ip6_route_input_lookup_rcu(net, dev, &fl6, &res, NULL,
+						 flags);
 	} else {
 		fl6.flowi6_oif = oif;
 
-		dst = ip6_route_output(net, NULL, &fl6);
+		dst = ip6_route_output_rcu(net, NULL, &fl6, &res, 0);
 	}
 
 
@@ -6404,52 +6408,38 @@ static int inet6_rtm_getroute(struct sk_buff *in_skb, struct nlmsghdr *nlh,
 	if (rt->dst.error) {
 		err = rt->dst.error;
 		ip6_rt_put(rt);
-		goto errout;
+		goto errout_rcu;
 	}
 
 	if (rt == net->ipv6.ip6_null_entry) {
 		err = rt->dst.error;
 		ip6_rt_put(rt);
-		goto errout;
-	}
-
-	skb = alloc_skb(NLMSG_GOODSIZE, GFP_KERNEL);
-	if (!skb) {
-		ip6_rt_put(rt);
-		err = -ENOBUFS;
-		goto errout;
+		goto errout_rcu;
 	}
 
 	skb_dst_set(skb, &rt->dst);
 
-	rcu_read_lock();
-	from = rcu_dereference(rt->from);
-	if (from) {
-		if (fibmatch)
-			err = rt6_fill_node(net, skb, from, NULL, NULL, NULL,
-					    iif, RTM_NEWROUTE,
-					    NETLINK_CB(in_skb).portid,
-					    nlh->nlmsg_seq, 0,
-					    RT_DEL_REASON_UNSPEC);
-		else
-			err = rt6_fill_node(net, skb, from, dst, &fl6.daddr,
-					    &fl6.saddr, iif, RTM_NEWROUTE,
-					    NETLINK_CB(in_skb).portid,
-					    nlh->nlmsg_seq, 0,
-					    RT_DEL_REASON_UNSPEC);
-	} else {
-		err = -ENETUNREACH;
-	}
-	rcu_read_unlock();
+	if (fibmatch)
+		err = rt6_fill_node(net, skb, res.f6i, NULL, NULL, NULL, iif,
+				    RTM_NEWROUTE, NETLINK_CB(in_skb).portid,
+				    nlh->nlmsg_seq, 0, RT_DEL_REASON_UNSPEC);
+	else
+		err = rt6_fill_node(net, skb, res.f6i, dst, &fl6.daddr,
+				    &fl6.saddr, iif, RTM_NEWROUTE,
+				    NETLINK_CB(in_skb).portid, nlh->nlmsg_seq,
+				    0, RT_DEL_REASON_UNSPEC);
+	if (err < 0)
+		goto errout_rcu;
 
-	if (err < 0) {
-		kfree_skb(skb);
-		goto errout;
-	}
+	rcu_read_unlock();
 
 	err = rtnl_unicast(skb, net, NETLINK_CB(in_skb).portid);
 errout:
 	return err;
+errout_rcu:
+	rcu_read_unlock();
+	kfree_skb(skb);
+	goto errout;
 }
 
 static void __inet6_rt_notify(int event, struct fib6_info *rt,
