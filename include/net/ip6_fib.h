@@ -419,6 +419,7 @@ struct fib6_table {
 typedef struct rt6_info *(*pol_lookup_t)(struct net *,
 					 struct fib6_table *,
 					 struct flowi6 *,
+					 struct fib6_result *,
 					 const struct sk_buff *, int);
 
 struct fib6_entry_notifier_info {
@@ -644,36 +645,41 @@ struct bpf_iter__ipv6_route {
 INDIRECT_CALLABLE_DECLARE(struct rt6_info *ip6_pol_route_output(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags));
 INDIRECT_CALLABLE_DECLARE(struct rt6_info *ip6_pol_route_input(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags));
 INDIRECT_CALLABLE_DECLARE(struct rt6_info *__ip6_route_redirect(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags));
 INDIRECT_CALLABLE_DECLARE(struct rt6_info *ip6_pol_route_lookup(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags));
 static inline struct rt6_info *pol_lookup_func(pol_lookup_t lookup,
-						struct net *net,
-						struct fib6_table *table,
-						struct flowi6 *fl6,
-						const struct sk_buff *skb,
-						int flags)
+					       struct net *net,
+					       struct fib6_table *table,
+					       struct flowi6 *fl6,
+					       struct fib6_result *res_out,
+					       const struct sk_buff *skb,
+					       int flags)
 {
 	return INDIRECT_CALL_4(lookup,
 			       ip6_pol_route_output,
 			       ip6_pol_route_input,
 			       ip6_pol_route_lookup,
 			       __ip6_route_redirect,
-			       net, table, fl6, skb, flags);
+			       net, table, fl6, res_out, skb, flags);
 }
 
 #ifdef CONFIG_IPV6_MULTIPLE_TABLES

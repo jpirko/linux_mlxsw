@@ -1285,6 +1285,7 @@ fallback:
 INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_lookup(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags)
 {
@@ -2350,10 +2351,11 @@ EXPORT_SYMBOL_GPL(ip6_pol_route);
 INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_input(struct net *net,
 					    struct fib6_table *table,
 					    struct flowi6 *fl6,
+					    struct fib6_result *res_out,
 					    const struct sk_buff *skb,
 					    int flags)
 {
-	return ip6_pol_route(net, table, fl6->flowi6_iif, fl6, NULL, skb,
+	return ip6_pol_route(net, table, fl6->flowi6_iif, fl6, res_out, skb,
 			     flags);
 }
 
@@ -2677,10 +2679,11 @@ EXPORT_SYMBOL_GPL(ip6_route_input);
 INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_output(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags)
 {
-	return ip6_pol_route(net, table, fl6->flowi6_oif, fl6, NULL, skb,
+	return ip6_pol_route(net, table, fl6->flowi6_oif, fl6, res_out, skb,
 			     flags);
 }
 
@@ -3126,6 +3129,7 @@ struct ip6rd_flowi {
 INDIRECT_CALLABLE_SCOPE struct rt6_info *__ip6_route_redirect(struct net *net,
 					     struct fib6_table *table,
 					     struct flowi6 *fl6,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags)
 {
