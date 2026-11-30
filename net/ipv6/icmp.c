@@ -239,18 +239,14 @@ static bool icmpv6_xrlim_allow(struct sock *sk, u8 type,
 static bool icmpv6_rt_has_prefsrc(struct sock *sk, u8 type,
 				  struct flowi6 *fl6)
 {
+	struct fib6_result fib6_res = {};
 	struct net *net = sock_net(sk);
 	struct dst_entry *dst;
 	bool res = false;
 
-	dst = ip6_route_output(net, sk, fl6);
-	if (!dst->error) {
-		struct rt6_info *rt = dst_rt6_info(dst);
-		struct in6_addr prefsrc;
-
-		rt6_get_prefsrc(rt, &prefsrc);
-		res = !ipv6_addr_any(&prefsrc);
-	}
+	dst = ip6_route_output_rcu(net, sk, fl6, &fib6_res, 0);
+	if (!dst->error)
+		res = fib6_res.f6i->fib6_prefsrc.plen;
 	dst_release(dst);
 	return res;
 }
