@@ -1239,7 +1239,8 @@ static struct rt6_info *vrf_ip6_route_lookup(struct net *net,
 {
 	struct net_vrf *vrf = netdev_priv(dev);
 
-	return ip6_pol_route(net, vrf->fib6_table, ifindex, fl6, skb, flags);
+	return ip6_pol_route(net, vrf->fib6_table, ifindex, fl6, NULL, skb,
+			     flags);
 }
 
 static void vrf_ip6_input_dst(struct sk_buff *skb, struct net_device *vrf_dev,

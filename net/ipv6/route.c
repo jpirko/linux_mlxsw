@@ -2271,6 +2271,7 @@ redo_rt6_select:
 
 struct rt6_info *ip6_pol_route(struct net *net, struct fib6_table *table,
 			       int oif, struct flowi6 *fl6,
+			       struct fib6_result *res_out,
 			       const struct sk_buff *skb, int flags)
 {
 	struct fib6_result res = {};
@@ -2280,6 +2281,7 @@ struct rt6_info *ip6_pol_route(struct net *net, struct fib6_table *table,
 
 	WARN_ON_ONCE((flags & RT6_LOOKUP_F_DST_NOREF) &&
 		     !rcu_read_lock_held());
+	WARN_ON_ONCE(res_out && !rcu_read_lock_held());
 
 	strict |= flags & RT6_LOOKUP_F_IFACE;
 	strict |= flags & RT6_LOOKUP_F_IGNORE_LINKSTATE;
@@ -2316,6 +2318,8 @@ struct rt6_info *ip6_pol_route(struct net *net, struct fib6_table *table,
 			 * if caller sets RT6_LOOKUP_F_DST_NOREF flag.
 			 */
 			rt6_uncached_list_add(rt);
+			if (res_out)
+				*res_out = res;
 			rcu_read_unlock();
 
 			return rt;
@@ -2335,6 +2339,8 @@ out:
 		rt = net->ipv6.ip6_null_entry;
 	if (!(flags & RT6_LOOKUP_F_DST_NOREF))
 		ip6_hold_safe(net, &rt);
+	if (res_out)
+		*res_out = res;
 	rcu_read_unlock();
 
 	return rt;
@@ -2347,7 +2353,8 @@ INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_input(struct net *net,
 					    const struct sk_buff *skb,
 					    int flags)
 {
-	return ip6_pol_route(net, table, fl6->flowi6_iif, fl6, skb, flags);
+	return ip6_pol_route(net, table, fl6->flowi6_iif, fl6, NULL, skb,
+			     flags);
 }
 
 struct dst_entry *ip6_route_input_lookup(struct net *net,
@@ -2673,7 +2680,8 @@ INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_output(struct net *net,
 					     const struct sk_buff *skb,
 					     int flags)
 {
-	return ip6_pol_route(net, table, fl6->flowi6_oif, fl6, skb, flags);
+	return ip6_pol_route(net, table, fl6->flowi6_oif, fl6, NULL, skb,
+			     flags);
 }
 
 static struct dst_entry *ip6_route_output_flags_noref(struct net *net,

@@ -379,7 +379,7 @@ seg6_lookup_any_nexthop(struct sk_buff *skb, struct in6_addr *nhaddr,
 		if (!table)
 			goto out;
 
-		rt = ip6_pol_route(net, table, oif, &fl6, skb, flags);
+		rt = ip6_pol_route(net, table, oif, &fl6, NULL, skb, flags);
 		dst = &rt->dst;
 	} else {
 		dst = ip6_route_output(net, NULL, &fl6);
