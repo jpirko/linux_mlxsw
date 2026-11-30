@@ -2690,10 +2690,10 @@ INDIRECT_CALLABLE_SCOPE struct rt6_info *ip6_pol_route_output(struct net *net,
 			     flags);
 }
 
-static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
-						      const struct sock *sk,
-						      struct flowi6 *fl6,
-						      int flags)
+static struct dst_entry *
+ip6_route_output_flags_noref(struct net *net, const struct sock *sk,
+			     struct flowi6 *fl6, struct fib6_result *res_out,
+			     int flags)
 {
 	bool any_src;
 
@@ -2702,7 +2702,7 @@ static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
 		struct dst_entry *dst;
 
 		/* This function does not take refcnt on the dst */
-		dst = l3mdev_link_scope_lookup(net, fl6, NULL);
+		dst = l3mdev_link_scope_lookup(net, fl6, res_out);
 		if (dst)
 			return dst;
 	}
@@ -2720,9 +2720,43 @@ static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
 	else if (sk)
 		flags |= rt6_srcprefs2flags(READ_ONCE(inet6_sk(sk)->srcprefs));
 
-	return fib6_rule_lookup(net, fl6, NULL, NULL, flags,
+	return fib6_rule_lookup(net, fl6, res_out, NULL, flags,
 				ip6_pol_route_output);
 }
+
+/**
+ * ip6_route_output_rcu - Perform an IPv6 output route lookup
+ * @net: network namespace
+ * @sk: socket, can be NULL
+ * @fl6: flow to look up
+ * @res_out: FIB result of the lookup, can be NULL
+ * @flags: RT6_LOOKUP_F_* flags
+ *
+ * Must be called with the RCU read lock held. The FIB result is only valid
+ * if the returned dst entry does not have an error and only until the RCU
+ * read lock is released.
+ *
+ * Return: A dst entry with a reference held, to be released with
+ * dst_release().
+ */
+struct dst_entry *ip6_route_output_rcu(struct net *net, const struct sock *sk,
+				       struct flowi6 *fl6,
+				       struct fib6_result *res_out, int flags)
+{
+	struct dst_entry *dst;
+	struct rt6_info *rt6;
+
+	dst = ip6_route_output_flags_noref(net, sk, fl6, res_out, flags);
+	rt6 = dst_rt6_info(dst);
+	/* For an uncached dst, refcnt is already taken. */
+	if (!rt6->dst.rt_uncached_list && !dst_hold_safe(dst)) {
+		dst = &net->ipv6.ip6_null_entry->dst;
+		dst_hold(dst);
+	}
+
+	return dst;
+}
+EXPORT_SYMBOL_GPL(ip6_route_output_rcu);
 
 struct dst_entry *ip6_route_output_flags(struct net *net,
 					 const struct sock *sk,
@@ -2730,16 +2764,9 @@ struct dst_entry *ip6_route_output_flags(struct net *net,
 					 int flags)
 {
 	struct dst_entry *dst;
-	struct rt6_info *rt6;
 
 	rcu_read_lock();
-	dst = ip6_route_output_flags_noref(net, sk, fl6, flags);
-	rt6 = dst_rt6_info(dst);
-	/* For an uncached dst, refcnt is already taken. */
-	if (!rt6->dst.rt_uncached_list && !dst_hold_safe(dst)) {
-		dst = &net->ipv6.ip6_null_entry->dst;
-		dst_hold(dst);
-	}
+	dst = ip6_route_output_rcu(net, sk, fl6, NULL, flags);
 	rcu_read_unlock();
 
 	return dst;
