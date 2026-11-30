@@ -211,12 +211,14 @@ EXPORT_SYMBOL_GPL(l3mdev_fib_table_by_index);
  *			     local and multicast addresses
  *	@net: network namespace for device index lookup
  *	@fl6: IPv6 flow struct for lookup
+ *	@res_out: optional FIB result of the lookup
  *	This function does not hold refcnt on the returned dst.
  *	Caller must hold rcu_read_lock().
  */
 
 struct dst_entry *l3mdev_link_scope_lookup(struct net *net,
-					   struct flowi6 *fl6)
+					   struct flowi6 *fl6,
+					   struct fib6_result *res_out)
 {
 	struct dst_entry *dst = NULL;
 	struct net_device *dev;
@@ -229,7 +231,8 @@ struct dst_entry *l3mdev_link_scope_lookup(struct net *net,
 
 		if (dev && netif_is_l3_master(dev) &&
 		    dev->l3mdev_ops->l3mdev_link_scope_lookup)
-			dst = dev->l3mdev_ops->l3mdev_link_scope_lookup(dev, fl6);
+			dst = dev->l3mdev_ops->l3mdev_link_scope_lookup(dev, fl6,
+									res_out);
 	}
 
 	return dst;

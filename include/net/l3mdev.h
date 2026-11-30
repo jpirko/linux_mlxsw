@@ -18,6 +18,8 @@ enum l3mdev_type {
 
 #define L3MDEV_TYPE_MAX (__L3MDEV_TYPE_MAX - 1)
 
+struct fib6_result;
+
 typedef int (*lookup_by_table_id_t)(struct net *net, u32 table_d);
 
 /**
@@ -42,7 +44,8 @@ struct l3mdev_ops {
 
 	/* IPv6 ops */
 	struct dst_entry * (*l3mdev_link_scope_lookup)(const struct net_device *dev,
-						 struct flowi6 *fl6);
+						 struct flowi6 *fl6,
+						 struct fib6_result *res_out);
 };
 
 #ifdef CONFIG_NET_L3_MASTER_DEV
@@ -173,7 +176,8 @@ static inline bool netif_index_is_l3_master(struct net *net, int ifindex)
 	return rc;
 }
 
-struct dst_entry *l3mdev_link_scope_lookup(struct net *net, struct flowi6 *fl6);
+struct dst_entry *l3mdev_link_scope_lookup(struct net *net, struct flowi6 *fl6,
+					   struct fib6_result *res_out);
 
 static inline
 struct sk_buff *l3mdev_l3_rcv(struct sk_buff *skb, u16 proto)
@@ -287,7 +291,8 @@ static inline bool netif_index_is_l3_master(struct net *net, int ifindex)
 }
 
 static inline
-struct dst_entry *l3mdev_link_scope_lookup(struct net *net, struct flowi6 *fl6)
+struct dst_entry *l3mdev_link_scope_lookup(struct net *net, struct flowi6 *fl6,
+					   struct fib6_result *res_out)
 {
 	return NULL;
 }

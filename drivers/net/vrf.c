@@ -1234,12 +1234,13 @@ static struct rt6_info *vrf_ip6_route_lookup(struct net *net,
 					     const struct net_device *dev,
 					     struct flowi6 *fl6,
 					     int ifindex,
+					     struct fib6_result *res_out,
 					     const struct sk_buff *skb,
 					     int flags)
 {
 	struct net_vrf *vrf = netdev_priv(dev);
 
-	return ip6_pol_route(net, vrf->fib6_table, ifindex, fl6, NULL, skb,
+	return ip6_pol_route(net, vrf->fib6_table, ifindex, fl6, res_out, skb,
 			     flags);
 }
 
@@ -1260,7 +1261,7 @@ static void vrf_ip6_input_dst(struct sk_buff *skb, struct net_device *vrf_dev,
 
 	skb_dst_drop(skb);
 
-	rt6 = vrf_ip6_route_lookup(net, vrf_dev, &fl6, ifindex, skb,
+	rt6 = vrf_ip6_route_lookup(net, vrf_dev, &fl6, ifindex, NULL, skb,
 				   RT6_LOOKUP_F_HAS_SADDR | RT6_LOOKUP_F_IFACE);
 	if (unlikely(!rt6))
 		return;
@@ -1397,7 +1398,8 @@ static struct sk_buff *vrf_l3_rcv(struct net_device *vrf_dev,
  * is taken on the dst by this function.
  */
 static struct dst_entry *vrf_link_scope_lookup(const struct net_device *dev,
-					      struct flowi6 *fl6)
+					      struct flowi6 *fl6,
+					      struct fib6_result *res_out)
 {
 	struct net *net = dev_net(dev);
 	int flags = RT6_LOOKUP_F_IFACE | RT6_LOOKUP_F_DST_NOREF;
@@ -1416,7 +1418,8 @@ static struct dst_entry *vrf_link_scope_lookup(const struct net_device *dev,
 	if (!ipv6_addr_any(&fl6->saddr))
 		flags |= RT6_LOOKUP_F_HAS_SADDR;
 
-	rt = vrf_ip6_route_lookup(net, dev, fl6, fl6->flowi6_oif, NULL, flags);
+	rt = vrf_ip6_route_lookup(net, dev, fl6, fl6->flowi6_oif, res_out, NULL,
+				  flags);
 	if (rt)
 		dst = &rt->dst;
 

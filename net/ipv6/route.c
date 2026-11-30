@@ -2702,7 +2702,7 @@ static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
 		struct dst_entry *dst;
 
 		/* This function does not take refcnt on the dst */
-		dst = l3mdev_link_scope_lookup(net, fl6);
+		dst = l3mdev_link_scope_lookup(net, fl6, NULL);
 		if (dst)
 			return dst;
 	}
