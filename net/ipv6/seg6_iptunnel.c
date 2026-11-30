@@ -517,7 +517,8 @@ static struct dst_entry *seg6_table_lookup(struct net *net,
 	if (!table)
 		return NULL;
 
-	rt = ip6_pol_route(net, table, 0, fl6, skb, RT6_LOOKUP_F_HAS_SADDR);
+	rt = ip6_pol_route(net, table, 0, fl6, NULL, skb,
+			   RT6_LOOKUP_F_HAS_SADDR);
 	return &rt->dst;
 }
 
