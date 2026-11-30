@@ -435,6 +435,7 @@ struct fib6_entry_notifier_info {
 struct fib6_table *fib6_get_table(struct net *net, u32 id);
 struct fib6_table *fib6_new_table(struct net *net, u32 id);
 struct dst_entry *fib6_rule_lookup(struct net *net, struct flowi6 *fl6,
+				   struct fib6_result *res_out,
 				   const struct sk_buff *skb,
 				   int flags, pol_lookup_t lookup);
 

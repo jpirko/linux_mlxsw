@@ -355,13 +355,14 @@ struct fib6_table *fib6_get_table(struct net *net, u32 id)
 }
 
 struct dst_entry *fib6_rule_lookup(struct net *net, struct flowi6 *fl6,
+				   struct fib6_result *res_out,
 				   const struct sk_buff *skb,
 				   int flags, pol_lookup_t lookup)
 {
 	struct rt6_info *rt;
 
 	rt = pol_lookup_func(lookup, net, net->ipv6.fib6_main_tbl, fl6,
-			     NULL, skb, flags);
+			     res_out, skb, flags);
 	if (rt->dst.error == -EAGAIN) {
 		ip6_rt_put_flags(rt, flags);
 		rt = net->ipv6.ip6_null_entry;
