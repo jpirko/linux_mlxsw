@@ -1339,7 +1339,8 @@ out:
 struct dst_entry *ip6_route_lookup(struct net *net, struct flowi6 *fl6,
 				   const struct sk_buff *skb, int flags)
 {
-	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_lookup);
+	return fib6_rule_lookup(net, fl6, NULL, skb, flags,
+				ip6_pol_route_lookup);
 }
 EXPORT_SYMBOL_GPL(ip6_route_lookup);
 
@@ -1359,7 +1360,8 @@ struct rt6_info *rt6_lookup(struct net *net, const struct in6_addr *daddr,
 		flags |= RT6_LOOKUP_F_HAS_SADDR;
 	}
 
-	dst = fib6_rule_lookup(net, &fl6, skb, flags, ip6_pol_route_lookup);
+	dst = fib6_rule_lookup(net, &fl6, NULL, skb, flags,
+			       ip6_pol_route_lookup);
 	if (dst->error == 0)
 		return dst_rt6_info(dst);
 
@@ -2368,7 +2370,8 @@ struct dst_entry *ip6_route_input_lookup(struct net *net,
 	if (rt6_need_strict(&fl6->daddr) && dev->type != ARPHRD_PIMREG)
 		flags |= RT6_LOOKUP_F_IFACE;
 
-	return fib6_rule_lookup(net, fl6, skb, flags, ip6_pol_route_input);
+	return fib6_rule_lookup(net, fl6, NULL, skb, flags,
+				ip6_pol_route_input);
 }
 EXPORT_SYMBOL_GPL(ip6_route_input_lookup);
 
@@ -2717,7 +2720,8 @@ static struct dst_entry *ip6_route_output_flags_noref(struct net *net,
 	else if (sk)
 		flags |= rt6_srcprefs2flags(READ_ONCE(inet6_sk(sk)->srcprefs));
 
-	return fib6_rule_lookup(net, fl6, NULL, flags, ip6_pol_route_output);
+	return fib6_rule_lookup(net, fl6, NULL, NULL, flags,
+				ip6_pol_route_output);
 }
 
 struct dst_entry *ip6_route_output_flags(struct net *net,
@@ -3221,7 +3225,7 @@ static struct dst_entry *ip6_route_redirect(struct net *net,
 	rdfl.fl6 = *fl6;
 	rdfl.gateway = *gateway;
 
-	return fib6_rule_lookup(net, &rdfl.fl6, skb,
+	return fib6_rule_lookup(net, &rdfl.fl6, NULL, skb,
 				flags, __ip6_route_redirect);
 }
 

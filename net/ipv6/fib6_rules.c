@@ -97,6 +97,7 @@ EXPORT_SYMBOL_GPL(fib6_lookup);
 #endif
 
 struct dst_entry *fib6_rule_lookup(struct net *net, struct flowi6 *fl6,
+				   struct fib6_result *res_out,
 				   const struct sk_buff *skb,
 				   int flags, pol_lookup_t lookup)
 {
@@ -115,18 +116,20 @@ struct dst_entry *fib6_rule_lookup(struct net *net, struct flowi6 *fl6,
 		fib_rules_lookup(net->ipv6.fib6_rules_ops,
 				 flowi6_to_flowi(fl6), flags, &arg);
 
+		if (res_out)
+			*res_out = res;
 		if (res.rt6)
 			return &res.rt6->dst;
 	} else {
 		struct rt6_info *rt;
 
 		rt = pol_lookup_func(lookup, net, net->ipv6.fib6_local_tbl,
-				     fl6, NULL, skb, flags);
+				     fl6, res_out, skb, flags);
 		if (rt != net->ipv6.ip6_null_entry && rt->dst.error != -EAGAIN)
 			return &rt->dst;
 		ip6_rt_put_flags(rt, flags);
 		rt = pol_lookup_func(lookup, net, net->ipv6.fib6_main_tbl,
-				     fl6, NULL, skb, flags);
+				     fl6, res_out, skb, flags);
 		if (rt->dst.error != -EAGAIN)
 			return &rt->dst;
 		ip6_rt_put_flags(rt, flags);
@@ -238,7 +241,7 @@ static int __fib6_rule_action(struct fib_rule *rule, struct flowi *flp,
 	}
 
 	rt = pol_lookup_func(lookup,
-			     net, table, flp6, NULL, arg->lookup_data, flags);
+			     net, table, flp6, res, arg->lookup_data, flags);
 	if (rt != net->ipv6.ip6_null_entry) {
 		struct inet6_dev *idev = ip6_dst_idev(&rt->dst);
 
