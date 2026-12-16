@@ -83,6 +83,40 @@ definitions:
 
 attribute-sets:
   -
+    name: mdba-attrs
+    name-prefix: mdba-
+    doc: Attributes of the MDB notification messages.
+    attributes:
+      -
+        name: mdb
+        type: nest
+        nested-attributes: mdba-mdb-attrs
+        value: 1
+      -
+        name: router
+        type: binary
+  -
+    name: mdba-mdb-attrs
+    name-prefix: mdba-mdb-
+    attributes:
+      -
+        name: entry
+        type: nest
+        nested-attributes: mdba-mdb-entry-attrs
+        multi-attr: true
+        value: 1
+  -
+    name: mdba-mdb-entry-attrs
+    name-prefix: mdba-mdb-entry-
+    attributes:
+      -
+        name: info
+        type: binary
+        struct: br-mdb-entry
+        multi-attr: true
+        value: 1
+
+  -
     name: mdba-set-entry-attrs
     name-prefix: mdba-
     attr-cnt-name: __mdba-set-entry-max
@@ -183,3 +217,33 @@ operations:
         request:
           value: 85
           attributes: *mdb-set-all
+    -
+      name: newmdb-ntf
+      doc: >-
+        Notify a multicast database entry creation or change, or the addition
+        of a multicast router port
+      value: 84
+      fixed-header: br-port-msg
+      attribute-set: mdba-attrs
+      event:
+        attributes:
+          - mdb
+          - router
+    -
+      name: delmdb-ntf
+      doc: >-
+        Notify a multicast database entry deletion, or the removal of a
+        multicast router port
+      value: 85
+      fixed-header: br-port-msg
+      attribute-set: mdba-attrs
+      event:
+        attributes:
+          - mdb
+          - router
+
+mcast-groups:
+  list:
+    -
+      name: rtnlgrp-mdb
+      value: 26
