@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-3-Clause)
+---
+name: rt-mdb
+protocol: netlink-raw
+uapi-header: linux/if_bridge.h
+protonum: 0
+
+doc: >-
+  Bridge multicast database (MDB) management over rtnetlink.
+
+definitions:
+  -
+    name: br-port-msg
+    type: struct
+    header: linux/if_bridge.h
+    members:
+      -
+        name: family
+        type: u8
+      -
+        name: pad
+        type: pad
+        len: 3
+      -
+        name: ifindex
+        type: u32
+  -
+    name: mdb-state
+    type: enum
+    enum-name:
+    entries:
+      - temporary
+      - permanent
+  -
+    name: mdb-flags
+    type: flags
+    enum-name:
+    entries:
+      - offload
+      - fast-leave
+      - star-excl
+      - blocked
+      - offload-failed
+  -
+    name: mcast-filter-mode
+    type: enum
+    enum-name:
+    entries:
+      - exclude
+      - include
+  -
+    name: br-mdb-entry
+    type: struct
+    header: linux/if_bridge.h
+    members:
+      -
+        name: ifindex
+        type: u32
+      -
+        name: state
+        type: u8
+        enum: mdb-state
+      -
+        name: flags
+        type: u8
+        enum: mdb-flags
+      -
+        name: vid
+        type: u16
+      -
+        name: addr
+        type: binary
+        len: 16
+        doc: IPv4 / IPv6 / MAC, as per proto
+      -
+        name: proto
+        type: u16
+        byte-order: big-endian
+      -
+        name: pad
+        type: pad
+        len: 2
+
+attribute-sets:
+  -
+    name: mdba-set-entry-attrs
+    name-prefix: mdba-
+    attr-cnt-name: __mdba-set-entry-max
+    attr-max-name: mdba-set-entry-max
+    doc: Attributes of the MDB add and delete requests.
+    attributes:
+      -
+        name: set-entry
+        type: binary
+        struct: br-mdb-entry
+        value: 1
+      -
+        name: set-entry-attrs
+        type: nest
+        nested-attributes: mdbe-attrs
+  -
+    name: mdbe-attrs
+    name-prefix: mdbe-attr-
+    attributes:
+      -
+        name: source
+        type: binary
+        display-hint: ipv4-or-v6
+        value: 1
+      -
+        name: src-list
+        type: nest
+        nested-attributes: mdbe-src-list-attrs
+      -
+        name: group-mode
+        type: u8
+        enum: mcast-filter-mode
+      -
+        name: rtprot
+        type: u8
+      -
+        name: dst
+        type: binary
+        display-hint: ipv4-or-v6
+      -
+        name: dst-port
+        type: u16
+      -
+        name: vni
+        type: u32
+      -
+        name: ifindex
+        type: s32
+      -
+        name: src-vni
+        type: u32
+      -
+        name: state-mask
+        type: u8
+  -
+    name: mdbe-src-list-attrs
+    name-prefix: mdbe-src-list-
+    attributes:
+      -
+        name: entry
+        type: nest
+        nested-attributes: mdbe-srcattr-attrs
+        multi-attr: true
+        value: 1
+  -
+    name: mdbe-srcattr-attrs
+    name-prefix: mdbe-srcattr-
+    attributes:
+      -
+        name: address
+        type: binary
+        display-hint: ipv4-or-v6
+        value: 1
+
+operations:
+  enum-model: directional
+  name-prefix: rtm-
+  list:
+    -
+      name: newmdb
+      doc: Add a multicast database entry
+      fixed-header: br-port-msg
+      attribute-set: mdba-set-entry-attrs
+      do:
+        request:
+          value: 84
+          attributes: &mdb-set-all
+            - set-entry
+            - set-entry-attrs
+    -
+      name: delmdb
+      doc: >-
+        Delete a multicast database entry, or with NLM_F_BULK, all entries
+        that match the filter.
+      fixed-header: br-port-msg
+      attribute-set: mdba-set-entry-attrs
+      do:
+        request:
+          value: 85
+          attributes: *mdb-set-all
