@@ -81,6 +81,7 @@ struct vxlan_mdb_flush_desc {
 	__be32 src_vni;
 	__be32 remote_vni;
 	__be16 remote_port;
+	u32 portid;
 	u8 rt_protocol;
 };
 
@@ -1459,11 +1460,11 @@ static void vxlan_mdb_flush(struct vxlan_dev *vxlan,
 	}
 }
 
-int vxlan_mdb_del_bulk(struct net_device *dev, struct nlattr *tb[],
+int vxlan_mdb_del_bulk(struct net_device *dev, struct nlattr *tb[], u32 portid,
 		       struct netlink_ext_ack *extack)
 {
+	struct vxlan_mdb_flush_desc desc = { .portid = portid };
 	struct vxlan_dev *vxlan = netdev_priv(dev);
-	struct vxlan_mdb_flush_desc desc = {};
 	int err;
 
 	ASSERT_RTNL();
