@@ -919,7 +919,7 @@ static int br_mdb_add_group_srcs(const struct br_mdb_config *cfg,
 err_del_group_srcs:
 	hlist_for_each_entry_safe(ent, tmp, &pg->src_list, node) {
 		if (ent->flags & BR_SGRP_F_NEW)
-			br_multicast_del_group_src(ent, false);
+			br_multicast_del_group_src(ent, false, cfg->portid);
 	}
 	return err;
 }
@@ -942,7 +942,7 @@ static int br_mdb_replace_group_srcs(const struct br_mdb_config *cfg,
 
 	hlist_for_each_entry_safe(ent, tmp, &pg->src_list, node) {
 		if (ent->flags & BR_SGRP_F_DELETE)
-			br_multicast_del_group_src(ent, false);
+			br_multicast_del_group_src(ent, false, cfg->portid);
 	}
 
 	return 0;
@@ -980,7 +980,8 @@ static int br_mdb_replace_group_star_g(const struct br_mdb_config *cfg,
 	br_mdb_notify(cfg->br->dev, mp, pg, RTM_NEWMDB);
 
 	if (br_multicast_should_handle_mode(brmctx, cfg->group.proto))
-		br_multicast_star_g_handle_mode(pg, cfg->filter_mode);
+		br_multicast_star_g_handle_mode(pg, cfg->filter_mode,
+						cfg->portid);
 
 	return 0;
 }
@@ -1032,7 +1033,8 @@ static int br_mdb_add_group_star_g(const struct br_mdb_config *cfg,
 	 */
 	if (br_multicast_should_handle_mode(brmctx, cfg->group.proto) &&
 	    cfg->filter_mode == MCAST_EXCLUDE)
-		br_multicast_star_g_handle_mode(p, MCAST_EXCLUDE);
+		br_multicast_star_g_handle_mode(p, MCAST_EXCLUDE,
+						cfg->portid);
 
 	return 0;
 
@@ -1396,7 +1398,7 @@ static int __br_mdb_del(const struct br_mdb_config *cfg)
 		if (!p->key.port || p->key.port->dev->ifindex != entry->ifindex)
 			continue;
 
-		br_multicast_del_pg(mp, p, pp);
+		br_multicast_del_pg(mp, p, pp, cfg->portid);
 		err = 0;
 		break;
 	}
@@ -1533,7 +1535,7 @@ static void br_mdb_flush_pgs(struct net_bridge *br,
 			continue;
 		}
 
-		br_multicast_del_pg(mp, p, pp);
+		br_multicast_del_pg(mp, p, pp, desc->portid);
 		/* br_multicast_del_pg() can remove other groups from this list. */
 		pp = &mp->ports;
 	}
