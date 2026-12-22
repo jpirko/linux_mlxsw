@@ -798,6 +798,14 @@ vrf_destroy()
 	ip link del dev $vrf_name
 }
 
+adf_vrf_create()
+{
+	local vrf_name=$1; shift
+
+	vrf_create "$vrf_name"
+	defer vrf_destroy "$vrf_name"
+}
+
 __addr_add_del()
 {
 	local if_name=$1
@@ -890,6 +898,14 @@ tunnel_destroy()
 	ip link del dev $name
 }
 
+adf_tunnel_create()
+{
+	local name=$1; shift
+
+	tunnel_create "$name" "$@"
+	defer tunnel_destroy "$name"
+}
+
 vlan_create()
 {
 	local if_name=$1; shift
@@ -913,6 +929,15 @@ vlan_destroy()
 	local name=$if_name.$vid
 
 	ip link del dev $name
+}
+
+adf_vlan_create()
+{
+	local if_name=$1; shift
+	local vid=$1; shift
+
+	vlan_create "$if_name" "$vid" "$@"
+	defer vlan_destroy "$if_name" "$vid"
 }
 
 team_create()
