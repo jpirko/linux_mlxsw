@@ -342,6 +342,8 @@ sw2_hierarchical_destroy()
 
 test_traffic_ip4ip6()
 {
+	local test_name=$1; shift
+
 	RET=0
 
 	h1mac=$(mac_get $h1)
@@ -365,7 +367,7 @@ test_traffic_ip4ip6()
 	tc_check_at_least_x_packets "dev $ol2 egress" 101 1000
 	check_err $? "Packets did not go through $ol2, tc_flag = $TC_FLAG"
 
-	log_test "$@"
+	log_test "$test_name"
 
 	tc filter del dev $ol2 egress protocol ipv4 pref 1 handle 101 flower
 	tc qdisc del dev $ol2 clsact
