@@ -9,6 +9,7 @@ ALL_TESTS="
 	gre_flat
 	gre_mtu_change
 	gre_flat_remote_change
+	gre_flat_key_change
 "
 
 NUM_NETIFS=6
@@ -56,6 +57,21 @@ gre_flat_remote_change()
 
 	test_traffic_ip4ip6 "GRE flat IPv4-in-IPv6 with key (old remote)"
 	test_traffic_ip6ip6 "GRE flat IPv6-in-IPv6 with key (old remote)"
+}
+
+gre_flat_key_change()
+{
+	# Traffic from H1 is encapsulated by SW1 and decapsulated by SW2, so a
+	# key mismatch on either end stops it at SW2.
+	ip link set dev g1a type ip6gre okey 234
+	test_traffic_ip4ip6_fails "GRE flat IPv4-in-IPv6 with mismatched okey"
+	ip link set dev g1a type ip6gre okey 233
+	test_traffic_ip4ip6 "GRE flat IPv4-in-IPv6 with okey restored"
+
+	ip link set dev g2a type ip6gre ikey 234
+	test_traffic_ip4ip6_fails "GRE flat IPv4-in-IPv6 with mismatched ikey"
+	ip link set dev g2a type ip6gre ikey 233
+	test_traffic_ip4ip6 "GRE flat IPv4-in-IPv6 with ikey restored"
 }
 
 cleanup()

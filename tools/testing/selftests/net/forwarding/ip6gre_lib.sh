@@ -340,8 +340,9 @@ sw2_hierarchical_destroy()
 	simple_if_fini $ol2 203.0.113.2/24 2001:db8:2::2/64
 }
 
-test_traffic_ip4ip6()
+__test_traffic_ip4ip6()
 {
+	local decap=$1; shift
 	local test_name=$1; shift
 
 	RET=0
@@ -364,8 +365,14 @@ test_traffic_ip4ip6()
 	tc_check_at_least_x_packets "dev $ul1 egress" 101 1000
 	check_err $? "Packets did not go through $ul1, tc_flag = $TC_FLAG"
 
-	tc_check_at_least_x_packets "dev $ol2 egress" 101 1000
-	check_err $? "Packets did not go through $ol2, tc_flag = $TC_FLAG"
+	if ((decap)); then
+		tc_check_at_least_x_packets "dev $ol2 egress" 101 1000
+		check_err $? \
+			"Packets did not go through $ol2, tc_flag = $TC_FLAG"
+	else
+		tc_check_packets "dev $ol2 egress" 101 0
+		check_err $? "Packets went through $ol2, tc_flag = $TC_FLAG"
+	fi
 
 	log_test "$test_name"
 
@@ -373,6 +380,20 @@ test_traffic_ip4ip6()
 	tc qdisc del dev $ol2 clsact
 	tc filter del dev $ul1 egress proto all pref 1 handle 101 flower
 	tc qdisc del dev $ul1 clsact
+}
+
+test_traffic_ip4ip6()
+{
+	local test_name=$1; shift
+
+	__test_traffic_ip4ip6 1 "$test_name"
+}
+
+test_traffic_ip4ip6_fails()
+{
+	local test_name=$1; shift
+
+	__test_traffic_ip4ip6 0 "$test_name"
 }
 
 test_traffic_ip6ip6()
