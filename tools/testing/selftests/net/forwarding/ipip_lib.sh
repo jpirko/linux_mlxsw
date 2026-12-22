@@ -314,6 +314,22 @@ sw2_hierarchical_destroy()
 	simple_if_fini $ol2 192.0.2.17/28
 }
 
+g1a_create()
+{
+	tunnel_create g1a gre 192.0.2.65 192.0.2.66 tos inherit dev dummy1 "$@"
+	ip link set dev g1a master "v$ol1"
+}
+
+g1a_destroy()
+{
+	tunnel_destroy g1a
+}
+
+g1a_encap_route_add()
+{
+	ip route add vrf "v$ol1" 192.0.2.16/28 nexthop dev g1a
+}
+
 topo_mtu_change()
 {
 	local mtu=$1
