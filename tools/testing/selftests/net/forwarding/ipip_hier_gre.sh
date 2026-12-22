@@ -8,6 +8,7 @@
 ALL_TESTS="
 	gre_hier4
 	gre_ttl_inherit
+	gre_decap_only
 	gre_mtu_change
 "
 
@@ -81,6 +82,70 @@ gre_ttl_inherit()
 	tc qdisc del dev "$ul2" clsact
 
 	log_test "gre hierarchical: outer TTL inherited"
+}
+
+# Send packets from H2 to H1. They are encapsulated by SW2 and can only be
+# decapsulated by SW1.
+decap_only_check()
+{
+	local expect=$1; shift
+
+	tc filter add dev "$h1" ingress pref 1 handle 101 protocol ip \
+		flower "$TC_FLAG" ip_proto udp src_ip 192.0.2.18 \
+		dst_ip 192.0.2.1 action pass
+
+	$MZ "$h2" -c 10 -p 64 -a own -b "$(mac_get "$ol2")" -A 192.0.2.18 \
+		-B 192.0.2.1 -t udp sp=12345,dp=54321 -q -d "$MZ_DELAY"
+
+	tc_check_packets "dev $h1 ingress" 101 "$expect"
+	check_err $? "Expected $expect packets at $h1"
+
+	tc filter del dev "$h1" ingress pref 1 handle 101 flower
+}
+
+gre_decap_only()
+{
+	RET=0
+
+	# Without an encapsulation route, the SW1 tunnel only decapsulates.
+	ip route del vrf "v$ol1" 192.0.2.16/28
+	tc qdisc add dev "$h1" clsact
+
+	decap_only_check 10
+	log_test "gre hierarchical decap-only"
+
+	RET=0
+
+	# A down tunnel does not decapsulate, also when its local address is
+	# added while it is down.
+	ip link set dev g1a down
+	decap_only_check 0
+	ip address del 192.0.2.65/32 dev dummy1
+	ip address add 192.0.2.65/32 dev dummy1
+	decap_only_check 0
+	ip link set dev g1a up
+	decap_only_check 10
+	log_test "gre hierarchical decap-only: tunnel down and up"
+
+	RET=0
+
+	# A down underlay prevents encapsulation, but decapsulation keeps
+	# working.
+	ip link set dev dummy1 down
+	decap_only_check 10
+	log_test "gre hierarchical decap-only: underlay down"
+
+	RET=0
+
+	g1a_destroy
+	# shellcheck disable=SC2119 # no extra tunnel options
+	g1a_create
+	decap_only_check 10
+	log_test "gre hierarchical decap-only: tunnel created, underlay down"
+
+	ip link set dev dummy1 up
+	tc qdisc del dev "$h1" clsact
+	g1a_encap_route_add
 }
 
 gre_mtu_change()
